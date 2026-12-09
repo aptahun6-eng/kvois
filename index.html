@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth"><head><script src="https://apis.google.com/_/scs/abc-static/_/js/k=gapi.lb.id.g9EKlHz1n6w.O/m=gapi_iframes/rt=j/sv=1/d=1/ed=1/rs=AHpOoo-O4QlnmZapiIcMxZmpzfes10A21Q/cb=gapi.loaded_0?le=scs" async=""></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KVOIS — Artisanal Fragrance</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cormorant Garamond (Luxury Serif) & Inter (Clean Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom CSS Variables for Dynamic Admin Theme Editing */
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #141414;
+            --text-primary: #ffffff;
+            --text-secondary: #a3a3a3;
+            --accent-color: #ffffff;
+            --border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        .theme-bg-secondary {
+            background-color: var(--bg-secondary);
+            transition: background-color 0.4s ease;
+        }
+
+        .theme-text-secondary {
+            color: var(--text-secondary);
+        }
+
+        .theme-border {
+            border-color: var(--border-color);
+        }
+
+        .theme-btn-primary {
+            background-color: var(--accent-color);
+            color: var(--bg-primary);
+            transition: all 0.3s ease;
+        }
+
+        .theme-btn-primary:hover {
+            opacity: 0.85;
+            transform: translateY(-1px);
+        }
+
+        /* Subtle grain texture for luxury feel */
+        .luxury-grain {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+
+        /* Indikator Edit Teks Admin */
+        body.admin-editing [data-editable] {
+            outline: 1px dashed rgba(255, 255, 255, 0.5);
+            outline-offset: 4px;
+            border-radius: 4px;
+            cursor: text;
+        }
+        body.admin-editing [data-editable]:focus {
+            outline: 2px solid #10b981;
+            background-color: rgba(16, 185, 129, 0.08);
+        }
+    </style>
+    <script>
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
+        function openAdminModal() {
+            openModal('admin-login-modal');
+        }
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+        function openTestimonialModal() {
+            openModal('testimonial-modal');
+        }
+    </script>
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let isAdmin = false;
+        let isTextEditMode = false;
+        let currentAdminPin = '090913';
+        let productsList = [];
+        let testimonialsList = [];
+        let eventsList = [];
+        let currentSlideIdx = 0;
+        let socialLinks = {
+            wa: '6281234567890',
+            ig: 'https://instagram.com/kvois.parfum',
+            tiktok: 'https://tiktok.com/@kvois.parfum',
+            shopee: 'https://shopee.co.id/kvois.parfum',
+            tokopedia: ''
+        };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kvois-perfume-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyBSHIrxoO5jvWeDYWr06uB1fK0YNGGZ8To",
+            authDomain: "kvois-29aef.firebaseapp.com",
+            projectId: "kvois-29aef",
+            storageBucket: "kvois-29aef.firebasestorage.app",
+            messagingSenderId: "1013348599982",
+            appId: "1:1013348599982:web:dc83af8080d8550cfb453f",
+            measurementId: "G-W50E2BCD62"
+        };
+
+        // Default Seed Data
+        const defaultProducts = [
+            {
+                name: "KVOIS Noir",
+                notes: "Bergamot • Black Pepper • Oud",
+                price: "Rp 249.000",
+                stock: 15,
+                ready: true,
+                image: "https://placehold.co/600x750/141414/ffffff?text=KVOIS+NOIR",
+                desc: "Aroma maskulin yang dalam dan misterius. Cocok untuk acara malam hari.",
+                createdAt: 1
+            },
+            {
+                name: "KVOIS Blanc",
+                notes: "White Tea • Jasmine • White Musk",
+                price: "Rp 239.000",
+                stock: 20,
+                ready: true,
+                image: "https://placehold.co/600x750/f5f5f5/0a0a0a?text=KVOIS+BLANC",
+                desc: "Kesegaran bersih dan menenangkan seperti kain linen putih yang baru disetrika.",
+                createdAt: 2
+            },
+            {
+                name: "KVOIS Gris",
+                notes: "Sea Salt • Cedarwood • Ambergris",
+                price: "Rp 259.000",
+                stock: 10,
+                ready: true,
+                image: "https://placehold.co/600x750/262626/ffffff?text=KVOIS+GRIS",
+                desc: "Perpaduan unik aroma kayu dan laut yang elegan untuk penggunaan sehari-hari.",
+                createdAt: 3
+            }
+        ];
+
+        const defaultEvents = [
+            {
+                badge: "EVENT",
+                title: "KVOIS Monochromatic Launch",
+                subtitle: "Gratis vial tester setiap pembelian varian 50ml.",
+                image: "https://placehold.co/1200x500/141414/ffffff?text=KVOIS+LAUNCH+EVENT",
+                createdAt: 1
+            }
+        ];
+
+        const defaultTestimonials = [
+            {
+                name: "Nadira S.",
+                variant: "KVOIS Blanc",
+                message: "Wanginya super lembut tapi tahan lama banget! Dari pagi sampai sore masih kecium.",
+                createdAt: 1
+            },
+            {
+                name: "Dimas Arya",
+                variant: "KVOIS Noir",
+                message: "Botolnya mewah banget warna hitam putih, aromanya berkelas dan nggak pasaran.",
+                createdAt: 2
+            }
+        ];
+
+        // Toast Helper (No alert/confirm)
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-3 rounded-xl text-xs font-medium shadow-xl border transition-all duration-300 pointer-events-auto ${
+                type === 'error' ? 'bg-red-950 border-red-700 text-red-100' : 'bg-white text-black border-neutral-300'
+            }`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        // Initialize Firebase & Auth FIRST (Rule 3)
+        async function initApp() {
+            if (!firebaseConfig) {
+                showToast("Mode offline aktif (konfigurasi cloud tidak ditemukan).", "error");
+                renderProducts(defaultProducts.map((p, i) => ({ id: 'local-' + i, ...p })));
+                renderTestimonials(defaultTestimonials.map((t, i) => ({ id: 'local-' + i, ...t })));
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                // Start real-time listeners only after auth succeeds
+                listenToThemeSettings();
+                listenToSecuritySettings();
+                listenToTextSettings();
+                listenToSocialSettings();
+                listenToEvents();
+                listenToProducts();
+                listenToTestimonials();
+            } catch (error) {
+                console.error("Auth/Init Error:", error);
+                showToast("Gagal terhubung ke server online.", "error");
+            }
+        }
+
+        // 1. Real-time Theme Settings Listener (Rule 1 & 2)
+        function listenToThemeSettings() {
+            if (!currentUser) return;
+            const themeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'theme');
+            onSnapshot(themeDocRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.data();
+                    applyThemeVariables(data);
+                }
+            }, (error) => {
+                console.error("Theme listener error:", error);
+            });
+        }
+
+        function applyThemeVariables(theme) {
+            const root = document.documentElement;
+            if (theme.bgPrimary) {
+                root.style.setProperty('--bg-primary', theme.bgPrimary);
+                const el = document.getElementById('color-bg-primary');
+                if (el) el.value = theme.bgPrimary;
+            }
+            if (theme.bgSecondary) {
+                root.style.setProperty('--bg-secondary', theme.bgSecondary);
+                const el = document.getElementById('color-bg-secondary');
+                if (el) el.value = theme.bgSecondary;
+            }
+            if (theme.textPrimary) {
+                root.style.setProperty('--text-primary', theme.textPrimary);
+                const el = document.getElementById('color-text-primary');
+                if (el) el.value = theme.textPrimary;
+            }
+            if (theme.accentColor) {
+                root.style.setProperty('--accent-color', theme.accentColor);
+                const el = document.getElementById('color-accent');
+                if (el) el.value = theme.accentColor;
+            }
+        }
+
+        // 1b. Security (PIN) Listener
+        function listenToSecuritySettings() {
+            if (!currentUser) return;
+            const secRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'security');
+            onSnapshot(secRef, (snap) => {
+                if (snap.exists() && snap.data().pin) {
+                    currentAdminPin = snap.data().pin;
+                }
+            });
+        }
+
+        // 1c. Editable Texts Listener
+        function listenToTextSettings() {
+            if (!currentUser) return;
+            const textRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'texts');
+            onSnapshot(textRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    Object.entries(data).forEach(([key, val]) => {
+                        const el = document.querySelector(`[data-editable="${key}"]`);
+                        if (el && document.activeElement !== el) {
+                            el.innerHTML = val;
+                        }
+                    });
+                }
+            });
+        }
+
+        // 1d. Social Links Listener
+        function listenToSocialSettings() {
+            if (!currentUser) return;
+            const socRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'socials');
+            onSnapshot(socRef, (snap) => {
+                if (snap.exists()) {
+                    socialLinks = { ...socialLinks, ...snap.data() };
+                    applySocialLinks();
+                }
+            });
+        }
+
+        function applySocialLinks() {
+            const waMsg = encodeURIComponent("Halo KVOIS, saya ingin konsultasi dan pesan parfum.");
+            const waUrl = `https://wa.me/${socialLinks.wa}?text=${waMsg}`;
+            const heroWa = document.getElementById('hero-wa-btn');
+            const footerWa = document.getElementById('footer-wa-btn');
+            if (heroWa) heroWa.href = waUrl;
+            if (footerWa) footerWa.href = waUrl;
+            const igBtn = document.getElementById('footer-ig-btn');
+            if (igBtn) igBtn.href = socialLinks.ig;
+            const tkBtn = document.getElementById('footer-tiktok-btn');
+            if (tkBtn) tkBtn.href = socialLinks.tiktok;
+            const shBtn = document.getElementById('footer-shopee-btn');
+            if (shBtn) {
+                if (socialLinks.shopee) {
+                    shBtn.href = socialLinks.shopee;
+                    shBtn.textContent = 'Shopee';
+                    shBtn.classList.remove('opacity-50', 'pointer-events-none');
+                } else {
+                    shBtn.removeAttribute('href');
+                    shBtn.textContent = 'Shopee (Belum Tersedia)';
+                    shBtn.classList.add('opacity-50', 'pointer-events-none');
+                }
+            }
+            const tpBtn = document.getElementById('footer-tokopedia-btn');
+            if (tpBtn) {
+                if (socialLinks.tokopedia) {
+                    tpBtn.href = socialLinks.tokopedia;
+                    tpBtn.textContent = 'Tokopedia';
+                    tpBtn.classList.remove('opacity-50', 'pointer-events-none');
+                } else {
+                    tpBtn.removeAttribute('href');
+                    tpBtn.textContent = 'Tokopedia (Belum Tersedia)';
+                    tpBtn.classList.add('opacity-50', 'pointer-events-none');
+                }
+            }
+        }
+
+        window.nextEventSlide = function() {
+            if (eventsList.length === 0) return;
+            currentSlideIdx = (currentSlideIdx + 1) % eventsList.length;
+            renderEventSlider();
+        };
+        window.prevEventSlide = function() {
+            if (eventsList.length === 0) return;
+            currentSlideIdx = (currentSlideIdx - 1 + eventsList.length) % eventsList.length;
+            renderEventSlider();
+        };
+        window.goToEventSlide = function(idx) {
+            currentSlideIdx = idx;
+            renderEventSlider();
+        };
+
+        // 1e. Real-time Events Listener
+        function listenToEvents() {
+            if (!currentUser) return;
+            const evtCol = collection(db, 'artifacts', appId, 'public', 'data', 'kvois_events');
+            onSnapshot(evtCol, async (snapshot) => {
+                if (snapshot.empty) {
+                    for (const item of defaultEvents) {
+                        await addDoc(evtCol, item);
+                    }
+                    return;
+                }
+                eventsList = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                eventsList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                if (currentSlideIdx >= eventsList.length) currentSlideIdx = 0;
+                renderEventSlider();
+                if (isAdmin) renderAdminEventList();
+            }, (error) => {
+                console.error("Events listener error:", error);
+            });
+        }
+
+        function renderEventSlider() {
+            const container = document.getElementById('event-slider-container');
+            const dots = document.getElementById('event-slider-dots');
+            if (!container) return;
+
+            if (eventsList.length === 0) {
+                container.innerHTML = `<p class="text-xs theme-text-secondary">Belum ada event.</p>`;
+                if (dots) dots.innerHTML = '';
+                return;
+            }
+
+            const evt = eventsList[currentSlideIdx] || eventsList[0];
+            container.innerHTML = `
+                <img src="${evt.image || 'https://placehold.co/1200x500/141414/ffffff?text=KVOIS+EVENT'}"
+                     alt="${evt.title}"
+                     onerror="this.src='https://placehold.co/1200x500/141414/ffffff?text=KVOIS+EVENT'"
+                     class="w-full h-full object-cover opacity-60">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-6 sm:p-10">
+                    <span class="inline-block self-start px-3 py-1 rounded-full bg-white text-black text-[10px] font-bold tracking-widest uppercase mb-2">${evt.badge || 'EVENT'}</span>
+                    <h3 class="font-serif text-2xl sm:text-4xl text-white mb-1">${evt.title}</h3>
+                    <p class="text-xs sm:text-sm text-neutral-300 max-w-xl">${evt.subtitle || ''}</p>
+                </div>
+            `;
+
+            if (dots) {
+                dots.innerHTML = eventsList.map((_, idx) => `
+                    <button onclick="goToEventSlide(${idx})" class="h-1.5 rounded-full transition-all ${idx === currentSlideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/40'}"></button>
+                `).join('');
+            }
+        }
+
+        // 2. Real-time Products Listener
+        function listenToProducts() {
+            if (!currentUser) return;
+            const prodCol = collection(db, 'artifacts', appId, 'public', 'data', 'kvois_products');
+            onSnapshot(prodCol, async (snapshot) => {
+                if (snapshot.empty) {
+                    for (const item of defaultProducts) {
+                        await addDoc(prodCol, item);
+                    }
+                    return;
+                }
+                productsList = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                productsList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                renderProducts(productsList);
+            }, (error) => {
+                console.error("Products listener error:", error);
+            });
+        }
+
+        // 3. Real-time Testimonials Listener
+        function listenToTestimonials() {
+            if (!currentUser) return;
+            const testiCol = collection(db, 'artifacts', appId, 'public', 'data', 'kvois_testimonials');
+            onSnapshot(testiCol, async (snapshot) => {
+                if (snapshot.empty) {
+                    for (const item of defaultTestimonials) {
+                        await addDoc(testiCol, item);
+                    }
+                    return;
+                }
+                testimonialsList = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                testimonialsList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                renderTestimonials(testimonialsList);
+            }, (error) => {
+                console.error("Testimonials listener error:", error);
+            });
+        }
+
+        // Render Testimonials
+        function renderTestimonials(items) {
+            const grid = document.getElementById('testimonials-grid');
+            if (!grid) return;
+            if (items.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 theme-text-secondary text-sm">Belum ada testimoni.</div>`;
+                return;
+            }
+            grid.innerHTML = items.map(item => `
+                <div class="rounded-2xl border theme-border theme-bg-secondary p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span class="text-xs tracking-widest">★★★★★</span>
+                            <span class="text-[10px] uppercase tracking-widest theme-text-secondary">${item.variant || 'KVOIS'}</span>
+                        </div>
+                        <p class="text-sm leading-relaxed italic mb-4">"${item.message}"</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t theme-border">
+                        <span class="text-xs font-medium uppercase tracking-wider">${item.name}</span>
+                        ${isAdmin ? `
+                            <button onclick="deleteTestimonial('${item.id}')" class="px-3 py-1 bg-red-600 text-white text-[11px] rounded-lg hover:bg-red-700 transition">
+                                Hapus
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Modal & Menu Helpers
+        window.openModal = function(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        };
+
+        window.closeModal = function(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        };
+
+        window.toggleMobileMenu = function() {
+            const menu = document.getElementById('mobile-menu');
+            if (menu) menu.classList.toggle('hidden');
+        };
+
+        window.openTestimonialModal = function() {
+            openModal('testimonial-modal');
+        };
+        // Render Products
+        function renderProducts(items) {
+            const grid = document.getElementById('products-grid');
+            if (!grid) return;
+            grid.innerHTML = items.map(item => {
+                const stockNum = typeof item.stock === 'number' ? item.stock : 10;
+                const isReady = item.ready !== false && stockNum > 0;
+                const waText = encodeURIComponent(`Halo KVOIS, saya ingin membeli parfum *${item.name}* dengan harga *${item.price}*. Apakah stoknya masih tersedia?`);
+                const waUrl = `https://wa.me/${socialLinks.wa}?text=${waText}`;
+                const hasShopee = Boolean(socialLinks.shopee && socialLinks.shopee.trim());
+                const hasTokopedia = Boolean(socialLinks.tokopedia && socialLinks.tokopedia.trim());
+                return `
+                    <div class="group rounded-2xl border theme-border theme-bg-secondary overflow-hidden flex flex-col justify-between transition duration-300 hover:border-white/40">
+                        <div>
+                            <div class="relative aspect-[4/5] overflow-hidden bg-neutral-900">
+                                <img src="${item.image}" alt="${item.name}"
+                                     onerror="this.src='https://placehold.co/600x750/141414/ffffff?text=KVOIS'"
+                                     class="w-full h-full object-cover transition duration-700 ${isReady ? 'group-hover:scale-105' : 'grayscale brightness-50'}">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider ${isReady ? 'bg-black/80 text-white border border-white/20' : 'bg-red-600 text-white'}">
+                                    ${isReady ? `Ready • ${stockNum} pcs` : 'Stock Habis'}
+                                </span>
+                                ${isAdmin ? `
+                                    <div class="absolute top-3 right-3 flex gap-1.5 z-10">
+                                        <button onclick="openEditProductModal('${item.id}')" class="px-3 py-1.5 bg-white text-black text-xs font-medium rounded-full shadow-lg hover:bg-neutral-200 transition">
+                                            Edit
+                                        </button>
+                                        <button onclick="deleteProductDirect('${item.id}')" class="px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded-full shadow-lg hover:bg-red-700 transition">
+                                            Hapus
+                                        </button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                            <div class="p-6">
+                                <div class="flex justify-between items-start gap-2 mb-2">
+                                    <h3 class="font-serif text-2xl font-normal">${item.name}</h3>
+                                    <span class="text-sm font-medium whitespace-nowrap">${item.price}</span>
+                                </div>
+                                <p class="text-[11px] uppercase tracking-widest theme-text-secondary mb-3">${item.notes || ''}</p>
+                                <p class="text-xs theme-text-secondary leading-relaxed mb-6">${item.desc || ''}</p>
+                            </div>
+                        </div>
+                        <div class="px-6 pb-6 space-y-2">
+                            ${isReady ? `
+                                <a href="${waUrl}" target="_blank" rel="noopener noreferrer"
+                                   class="w-full py-3 rounded-full theme-btn-primary text-xs uppercase tracking-[0.15em] font-medium flex items-center justify-center gap-2">
+                                    <span>Pesan via WhatsApp</span>
+                                </a>
+                                <div class="grid grid-cols-2 gap-2">
+                                    ${hasShopee ? `
+                                        <a href="${socialLinks.shopee}" target="_blank" rel="noopener noreferrer"
+                                           class="py-2.5 px-3 rounded-full border theme-border text-[11px] uppercase tracking-wider font-medium flex items-center justify-center hover:bg-white/10 transition text-center">
+                                            Shopee
+                                        </a>
+                                    ` : `
+                                        <button disabled class="py-2.5 px-3 rounded-full border theme-border text-[10px] uppercase tracking-wider opacity-50 cursor-not-allowed text-center">
+                                            Shopee: Belum Tersedia
+                                        </button>
+                                    `}
+                                    ${hasTokopedia ? `
+                                        <a href="${socialLinks.tokopedia}" target="_blank" rel="noopener noreferrer"
+                                           class="py-2.5 px-3 rounded-full border theme-border text-[11px] uppercase tracking-wider font-medium flex items-center justify-center hover:bg-white/10 transition text-center">
+                                            Tokopedia
+                                        </a>
+                                    ` : `
+                                        <button disabled class="py-2.5 px-3 rounded-full border theme-border text-[10px] uppercase tracking-wider opacity-50 cursor-not-allowed text-center">
+                                            Tokopedia: Belum Tersedia
+                                        </button>
+                                    `}
+                                </div>
+                            ` : `
+                                <button disabled class="w-full py-3 rounded-full border theme-border text-xs uppercase tracking-[0.15em] opacity-50 cursor-not-allowed">
+                                    Stock Habis
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openAdminModal = function() {
+            openModal('admin-login-modal');
+        };
+
+        window.verifyAdminPin = function() {
+            const pin = document.getElementById('admin-pin-input').value.trim();
+            if (pin === currentAdminPin) {
+                isAdmin = true;
+                closeModal('admin-login-modal');
+                document.getElementById('admin-pin-input').value = '';
+                document.getElementById('admin-bar').classList.remove('hidden');
+                renderProducts(productsList);
+                renderTestimonials(testimonialsList);
+                showToast("Selamat datang, Admin KVOIS!");
+            } else {
+                showToast("PIN salah.", "error");
+            }
+        };
+
+        window.logoutAdmin = function() {
+            isAdmin = false;
+            isTextEditMode = false;
+            document.body.classList.remove('admin-editing');
+            document.querySelectorAll('[data-editable]').forEach(el => el.contentEditable = "false");
+            document.getElementById('admin-bar').classList.add('hidden');
+            renderProducts(productsList);
+            renderTestimonials(testimonialsList);
+            showToast("Anda keluar dari Mode Admin.");
+        };
+
+        window.toggleTextEditMode = function() {
+            isTextEditMode = !isTextEditMode;
+            const btn = document.getElementById('btn-toggle-text-edit');
+            btn.textContent = isTextEditMode ? 'Edit Teks: ON' : 'Edit Teks: OFF';
+            document.body.classList.toggle('admin-editing', isTextEditMode);
+            document.querySelectorAll('[data-editable]').forEach(el => {
+                el.contentEditable = isTextEditMode ? "true" : "false";
+                if (!el.dataset.boundEdit) {
+                    el.dataset.boundEdit = "1";
+                    el.addEventListener('blur', async () => {
+                        if (!isAdmin || !db || !currentUser) return;
+                        const payload = {};
+                        document.querySelectorAll('[data-editable]').forEach(item => {
+                            payload[item.getAttribute('data-editable')] = item.innerHTML;
+                        });
+                        const textRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'texts');
+                        await setDoc(textRef, payload, { merge: true });
+                        showToast("Teks disimpan online!");
+                    });
+                }
+            });
+            showToast(isTextEditMode ? "Klik teks mana saja untuk mengedit." : "Mode Edit Teks dimatikan.");
+        };
+
+        window.openThemeEditor = function() {
+            openModal('theme-editor-modal');
+        };
+
+        window.resetDefaultTheme = async function() {
+            const defaultTheme = {
+                bgPrimary: '#0a0a0a',
+                bgSecondary: '#141414',
+                textPrimary: '#ffffff',
+                accentColor: '#ffffff'
+            };
+            applyThemeVariables(defaultTheme);
+            if (db && currentUser) {
+                const themeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'theme');
+                await setDoc(themeDocRef, defaultTheme);
+            }
+            closeModal('theme-editor-modal');
+            showToast("Tema direset ke Hitam-Putih klasik.");
+        };
+
+        window.saveThemeToFirestore = async function() {
+            const themeData = {
+                bgPrimary: document.getElementById('color-bg-primary').value,
+                bgSecondary: document.getElementById('color-bg-secondary').value,
+                textPrimary: document.getElementById('color-text-primary').value,
+                accentColor: document.getElementById('color-accent').value
+            };
+            applyThemeVariables(themeData);
+            if (db && currentUser) {
+                const themeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'theme');
+                await setDoc(themeDocRef, themeData);
+                showToast("Warna halaman tersimpan online di semua perangkat!");
+            }
+            closeModal('theme-editor-modal');
+        };
+
+        window.openEditProductModal = function(id) {
+            const item = productsList.find(p => p.id === id);
+            if (!item) return;
+            ensureProductImageUploader();
+            document.getElementById('product-modal-title').textContent = "Edit Produk KVOIS";
+            document.getElementById('edit-product-id').value = item.id;
+            document.getElementById('edit-product-name').value = item.name;
+            document.getElementById('edit-product-notes').value = item.notes;
+            document.getElementById('edit-product-price').value = item.price;
+            document.getElementById('edit-product-stock').value = typeof item.stock === 'number' ? item.stock : 10;
+            document.getElementById('edit-product-ready').checked = item.ready !== false;
+            document.getElementById('edit-product-image').value = item.image;
+            document.getElementById('edit-product-file').value = '';
+            document.getElementById('edit-product-preview').src = item.image || 'https://placehold.co/600x750/141414/ffffff?text=KVOIS';
+            document.getElementById('edit-product-desc').value = item.desc;
+            document.getElementById('btn-delete-product').classList.remove('hidden');
+            openModal('product-modal');
+        };
+
+        window.openAddProductModal = function() {
+            ensureProductImageUploader();
+            document.getElementById('product-modal-title').textContent = "Tambah Aroma Baru";
+            document.getElementById('edit-product-id').value = "";
+            document.getElementById('edit-product-name').value = "";
+            document.getElementById('edit-product-notes').value = "";
+            document.getElementById('edit-product-price').value = "Rp 249.000";
+            document.getElementById('edit-product-stock').value = "15";
+            document.getElementById('edit-product-ready').checked = true;
+            const defaultImg = "https://placehold.co/600x750/141414/ffffff?text=KVOIS";
+            document.getElementById('edit-product-image').value = defaultImg;
+            document.getElementById('edit-product-file').value = '';
+            document.getElementById('edit-product-preview').src = defaultImg;
+            document.getElementById('edit-product-desc').value = "";
+            document.getElementById('btn-delete-product').classList.add('hidden');
+            openModal('product-modal');
+        };
+
+        function ensureProductImageUploader() {
+            const urlInput = document.getElementById('edit-product-image');
+            if (!urlInput || document.getElementById('edit-product-file')) return;
+            const previewImg = document.createElement('img');
+            previewImg.id = 'edit-product-preview';
+            previewImg.className = 'w-full h-40 object-cover rounded-xl mb-2 border border-neutral-800 bg-neutral-900';
+            previewImg.alt = 'Preview Foto Produk';
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.id = 'edit-product-file';
+            fileInput.accept = 'image/*';
+            fileInput.className = 'w-full text-xs text-neutral-300 mb-2 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-black hover:file:bg-neutral-200 cursor-pointer';
+            fileInput.onchange = handleProductImageUpload;
+            urlInput.parentNode.insertBefore(previewImg, urlInput);
+            urlInput.parentNode.insertBefore(fileInput, urlInput);
+            urlInput.addEventListener('input', () => {
+                previewImg.src = urlInput.value.trim() || 'https://placehold.co/600x750/141414/ffffff?text=KVOIS';
+            });
+        }
+
+        window.handleProductImageUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const maxDim = 800;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                    const urlInput = document.getElementById('edit-product-image');
+                    const previewImg = document.getElementById('edit-product-preview');
+                    if (urlInput) urlInput.value = compressed;
+                    if (previewImg) previewImg.src = compressed;
+                    showToast("Foto berhasil dimuat! Klik Simpan untuk menerapkan.");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.saveProductToFirestore = async function() {
+            if (!currentUser || !db) return;
+            const id = document.getElementById('edit-product-id').value;
+            const stockVal = parseInt(document.getElementById('edit-product-stock').value, 10) || 0;
+            const payload = {
+                name: document.getElementById('edit-product-name').value.trim(),
+                notes: document.getElementById('edit-product-notes').value.trim(),
+                price: document.getElementById('edit-product-price').value.trim(),
+                stock: Math.max(0, stockVal),
+                ready: document.getElementById('edit-product-ready').checked && stockVal > 0,
+                image: document.getElementById('edit-product-image').value.trim(),
+                desc: document.getElementById('edit-product-desc').value.trim()
+            };
+
+            if (!payload.name || !payload.image) {
+                showToast("Nama aroma dan URL foto wajib diisi.", "error");
+                return;
+            }
+
+            try {
+                if (id) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_products', id);
+                    await updateDoc(docRef, payload);
+                    showToast("Produk berhasil diperbarui secara online!");
+                } else {
+                    payload.createdAt = Date.now();
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'kvois_products');
+                    await addDoc(colRef, payload);
+                    showToast("Aroma baru berhasil ditambahkan!");
+                }
+                closeModal('product-modal');
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal menyimpan produk.", "error");
+            }
+        };
+
+        window.deleteProductDirect = async function(id) {
+            if (!isAdmin || !currentUser || !db) return;
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'kvois_products', id));
+                showToast("Produk berhasil dihapus.");
+            } catch (err) {
+                showToast("Gagal menghapus produk.", "error");
+            }
+        };
+
+        window.deleteProductFromFirestore = async function() {
+            const id = document.getElementById('edit-product-id').value;
+            if (!id) return;
+            await deleteProductDirect(id);
+            closeModal('product-modal');
+        };
+
+        // Event Manager Functions
+        window.openEventModal = function() {
+            resetEventForm();
+            renderAdminEventList();
+            openModal('event-modal');
+        };
+        window.resetEventForm = function() {
+            document.getElementById('edit-event-id').value = '';
+            document.getElementById('edit-event-badge').value = 'EVENT';
+            document.getElementById('edit-event-title').value = '';
+            document.getElementById('edit-event-subtitle').value = '';
+            document.getElementById('edit-event-image').value = '';
+        };
+        window.editEventItem = function(id) {
+            const evt = eventsList.find(e => e.id === id);
+            if (!evt) return;
+            document.getElementById('edit-event-id').value = evt.id;
+            document.getElementById('edit-event-badge').value = evt.badge || 'EVENT';
+            document.getElementById('edit-event-title').value = evt.title || '';
+            document.getElementById('edit-event-subtitle').value = evt.subtitle || '';
+            document.getElementById('edit-event-image').value = evt.image || '';
+        };
+        function renderAdminEventList() {
+            const list = document.getElementById('admin-event-list');
+            if (!list) return;
+            list.innerHTML = eventsList.map(evt => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black border border-neutral-800 text-xs">
+                    <span class="truncate font-medium">${evt.title}</span>
+                    <div class="flex gap-1.5 shrink-0">
+                        <button onclick="editEventItem('${evt.id}')" class="px-2.5 py-1 bg-white text-black rounded-lg">Edit</button>
+                        <button onclick="deleteEventItem('${evt.id}')" class="px-2.5 py-1 bg-red-600 text-white rounded-lg">Hapus</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        window.saveEventToFirestore = async function() {
+            if (!isAdmin || !currentUser || !db) return;
+            const id = document.getElementById('edit-event-id').value;
+            const payload = {
+                badge: document.getElementById('edit-event-badge').value.trim() || 'EVENT',
+                title: document.getElementById('edit-event-title').value.trim(),
+                subtitle: document.getElementById('edit-event-subtitle').value.trim(),
+                image: document.getElementById('edit-event-image').value.trim() || 'https://placehold.co/1200x500/141414/ffffff?text=KVOIS'
+            };
+            if (!payload.title) return showToast("Judul event wajib diisi.", "error");
+            if (id) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'kvois_events', id), payload);
+                showToast("Event diperbarui online!");
+            } else {
+                payload.createdAt = Date.now();
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'kvois_events'), payload);
+                showToast("Event baru ditambahkan!");
+            }
+            resetEventForm();
+        };
+        window.deleteEventItem = async function(id) {
+            if (!isAdmin || !currentUser || !db) return;
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'kvois_events', id));
+            showToast("Event dihapus.");
+        };
+
+        // Social Links Functions
+        window.openSocialModal = function() {
+            document.getElementById('social-wa').value = socialLinks.wa;
+            document.getElementById('social-ig').value = socialLinks.ig;
+            document.getElementById('social-tiktok').value = socialLinks.tiktok;
+            document.getElementById('social-shopee').value = socialLinks.shopee || '';
+            document.getElementById('social-tokopedia').value = socialLinks.tokopedia || '';
+            openModal('social-modal');
+        };
+        window.saveSocialsToFirestore = async function() {
+            if (!isAdmin || !currentUser || !db) return;
+            const payload = {
+                wa: document.getElementById('social-wa').value.replace(/[^0-9]/g, '') || '6281234567890',
+                ig: document.getElementById('social-ig').value.trim(),
+                tiktok: document.getElementById('social-tiktok').value.trim(),
+                shopee: document.getElementById('social-shopee').value.trim(),
+                tokopedia: document.getElementById('social-tokopedia').value.trim()
+            };
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'socials'), payload);
+            socialLinks = { ...socialLinks, ...payload };
+            applySocialLinks();
+            renderProducts(productsList);
+            closeModal('social-modal');
+            showToast("Tautan sosial & WA disimpan online!");
+        };
+
+        // Change PIN Functions
+        window.openChangePinModal = function() {
+            document.getElementById('old-pin-input').value = '';
+            document.getElementById('new-pin-input').value = '';
+            openModal('change-pin-modal');
+        };
+        window.saveNewPinToFirestore = async function() {
+            if (!isAdmin || !currentUser || !db) return;
+            const oldPin = document.getElementById('old-pin-input').value.trim();
+            const newPin = document.getElementById('new-pin-input').value.trim();
+            if (oldPin !== currentAdminPin) return showToast("PIN lama salah.", "error");
+            if (newPin.length < 4) return showToast("PIN baru minimal 4 karakter.", "error");
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'kvois_settings', 'security'), { pin: newPin });
+            currentAdminPin = newPin;
+            closeModal('change-pin-modal');
+            showToast("PIN Admin berhasil diperbarui online!");
+        };
+
+        window.submitTestimonial = async function() {
+            if (!currentUser || !db) return;
+            const name = document.getElementById('testi-name').value.trim();
+            const variant = document.getElementById('testi-variant').value.trim();
+            const message = document.getElementById('testi-message').value.trim();
+
+            if (!name || !message) {
+                showToast("Nama dan ulasan wajib diisi.", "error");
+                return;
+            }
+
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'kvois_testimonials');
+                await addDoc(colRef, {
+                    name,
+                    variant: variant || "KVOIS Collection",
+                    message,
+                    createdAt: Date.now()
+                });
+                document.getElementById('testi-name').value = '';
+                document.getElementById('testi-variant').value = '';
+                document.getElementById('testi-message').value = '';
+                closeModal('testimonial-modal');
+                showToast("Terima kasih! Testimoni Anda telah tayang.");
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal mengirim testimoni.", "error");
+            }
+        };
+
+        window.deleteTestimonial = async function(id) {
+            if (!isAdmin || !currentUser || !db) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'kvois_testimonials', id);
+                await deleteDoc(docRef);
+                showToast("Testimoni berhasil dihapus.");
+            } catch (err) {
+                console.error(err);
+                showToast("Gagal menghapus testimoni.", "error");
+            }
+        };
+
+        // Start Application
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</head>
+<body class="antialiased luxury-grain selection:bg-white selection:text-black">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Admin Control Bar (Hidden by default) -->
+    <div id="admin-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-5xl bg-neutral-950/95 backdrop-blur-md text-white border border-white/20 rounded-2xl p-3 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="text-xs font-semibold uppercase tracking-widest">Mode Admin KVOIS</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button id="btn-toggle-text-edit" onclick="toggleTextEditMode()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition">Edit Teks: OFF</button>
+                <button onclick="openAddProductModal()" class="px-3 py-1.5 rounded-xl bg-white text-black font-semibold hover:bg-neutral-200 transition">+ Produk</button>
+                <button onclick="openEventModal()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition">Event</button>
+                <button onclick="openThemeEditor()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition">Warna</button>
+                <button onclick="openSocialModal()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition">Sosial &amp; WA</button>
+                <button onclick="openChangePinModal()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition">Ubah PIN</button>
+                <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white transition">Keluar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <header class="sticky top-0 z-40 backdrop-blur-md border-b theme-border bg-black/70">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <a href="#" data-editable="nav-brand" class="font-serif text-3xl tracking-[0.25em] uppercase font-semibold">KVOIS</a>
+            <nav class="hidden md:flex items-center gap-8 text-xs uppercase tracking-[0.2em] theme-text-secondary">
+                <a href="#koleksi" class="hover:text-white transition">Koleksi</a>
+                <a href="#filosofi" class="hover:text-white transition">Filosofi</a>
+                <a href="#testimoni" class="hover:text-white transition">Testimoni</a>
+            </nav>
+            <div class="flex items-center gap-2">
+                <button onclick="openAdminModal()" title="Login Admin" class="px-3.5 py-2 rounded-full border theme-border text-xs uppercase tracking-widest hover:bg-white/10 transition">Admin</button>
+                <button onclick="toggleMobileMenu()" class="md:hidden px-3 py-2 rounded-full border theme-border text-xs">Menu</button>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden border-t theme-border px-4 py-4 space-y-3 text-xs uppercase tracking-widest bg-black/95">
+            <a href="#koleksi" onclick="toggleMobileMenu()" class="block py-1">Koleksi</a>
+            <a href="#filosofi" onclick="toggleMobileMenu()" class="block py-1">Filosofi</a>
+            <a href="#testimoni" onclick="toggleMobileMenu()" class="block py-1">Testimoni</a>
+        </div>
+    </header>
+
+    <!-- Event Slider -->
+    <section class="relative border-b theme-border">
+        <div id="event-slider-container" class="relative h-64 sm:h-80 w-full overflow-hidden bg-neutral-950 flex items-center justify-center"></div>
+        <button onclick="prevEventSlide()" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 border border-white/20 text-white text-xs hover:bg-black transition">&lsaquo;</button>
+        <button onclick="nextEventSlide()" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 border border-white/20 text-white text-xs hover:bg-black transition">&rsaquo;</button>
+        <div id="event-slider-dots" class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5"></div>
+    </section>
+
+    <!-- Hero Section -->
+    <section class="py-20 sm:py-28 border-b theme-border">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6">
+            <p data-editable="hero-badge" class="text-[11px] uppercase tracking-[0.3em] theme-text-secondary">Artisanal Extrait de Parfum</p>
+            <h1 data-editable="hero-title" class="font-serif text-5xl sm:text-7xl font-normal leading-tight">Kemewahan dalam Diam Hitam &amp; Putih</h1>
+            <p data-editable="hero-desc" class="text-sm sm:text-base theme-text-secondary max-w-2xl mx-auto leading-relaxed">
+                Setiap tetes KVOIS diracik dengan konsentrasi minyak esensial murni untuk menghadirkan jejak aroma yang elegan, intim, dan tahan lama.
+            </p>
+            <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <a href="#koleksi" class="w-full sm:w-auto px-8 py-3.5 rounded-full theme-btn-primary text-xs uppercase tracking-[0.2em] font-semibold">Jelajahi Aroma</a>
+                <a id="hero-wa-btn" href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-8 py-3.5 rounded-full border theme-border text-xs uppercase tracking-[0.2em] hover:bg-white/10 transition">Konsultasi WhatsApp</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Filosofi Section -->
+    <section id="filosofi" class="py-16 sm:py-24 border-b theme-border theme-bg-secondary">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-4">
+            <span data-editable="filosofi-badge" class="text-[11px] uppercase tracking-[0.3em] theme-text-secondary">Filosofi KVOIS</span>
+            <h2 data-editable="filosofi-title" class="font-serif text-3xl sm:text-5xl font-normal">"Aroma adalah busana tak kasatmata yang paling jujur menceritakan siapa diri Anda."</h2>
+            <p data-editable="filosofi-desc" class="text-xs sm:text-sm theme-text-secondary max-w-xl mx-auto leading-relaxed">Dirancang dalam estetika monokrom ikonik untuk menemani setiap momen berharga Anda.</p>
+        </div>
+    </section>
+
+    <!-- Products Section -->
+    <section id="koleksi" class="py-20 sm:py-28 border-b theme-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
+                <div>
+                    <span data-editable="koleksi-badge" class="text-[11px] uppercase tracking-[0.3em] theme-text-secondary">Koleksi Eksklusif</span>
+                    <h2 data-editable="koleksi-title" class="font-serif text-4xl sm:text-5xl mt-2">Daftar Aroma KVOIS</h2>
+                </div>
+                <p data-editable="koleksi-desc" class="text-xs sm:text-sm theme-text-secondary max-w-md">Pilih karakter aroma yang mewakili kepribadian Anda dan pesan langsung melalui WhatsApp, Shopee, atau Tokopedia.</p>
+            </div>
+            <div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+        </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section id="testimoni" class="py-20 sm:py-28 border-b theme-border theme-bg-secondary">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
+                <div>
+                    <span data-editable="testi-badge" class="text-[11px] uppercase tracking-[0.3em] theme-text-secondary">Ulasan Pelanggan</span>
+                    <h2 data-editable="testi-title" class="font-serif text-4xl sm:text-5xl mt-2">Kata Mereka Tentang KVOIS</h2>
+                </div>
+                <button onclick="openTestimonialModal()" class="self-start sm:self-auto px-6 py-3 rounded-full border theme-border text-xs uppercase tracking-[0.15em] hover:bg-white/10 transition">+ Tulis Testimoni</button>
+            </div>
+            <div id="testimonials-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6 text-xs theme-text-secondary">
+            <div class="text-center md:text-left">
+                <span class="font-serif text-2xl tracking-[0.25em] uppercase text-white">KVOIS</span>
+                <p class="mt-1">Haute Parfumerie • Monochromatic Art of Scent</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-4 uppercase tracking-wider">
+                <a id="footer-wa-btn" href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">WhatsApp</a>
+                <a id="footer-ig-btn" href="https://instagram.com/kvois.parfum" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Instagram</a>
+                <a id="footer-tiktok-btn" href="https://tiktok.com/@kvois.parfum" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">TikTok</a>
+                <a id="footer-shopee-btn" href="https://shopee.co.id/kvois.parfum" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Shopee</a>
+                <a id="footer-tokopedia-btn" class="opacity-50 pointer-events-none transition">Tokopedia (Belum Tersedia)</a>
+            </div>
+            <p class="text-xs tracking-widest uppercase">by:kemal</p>
+        </div>
+    </footer>
+
+    <!-- Modal: Admin Login -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-sm rounded-2xl p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Akses Admin KVOIS</h3>
+                <button onclick="closeModal('admin-login-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="password" id="admin-pin-input" placeholder="Masukkan PIN Admin..." class="w-full px-4 py-3 rounded-xl bg-black border border-white/20 text-sm focus:outline-none focus:border-white">
+            <button onclick="verifyAdminPin()" class="w-full py-3 rounded-xl bg-white text-black text-xs font-semibold uppercase tracking-widest hover:bg-neutral-200 transition">Masuk</button>
+        </div>
+    </div>
+
+    <!-- Modal: Theme Editor -->
+    <div id="theme-editor-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-sm rounded-2xl p-6 space-y-4 text-xs">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Edit Warna Halaman</h3>
+                <button onclick="closeModal('theme-editor-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <div class="space-y-3">
+                <div class="flex justify-between items-center"><span>Latar Utama</span><input type="color" id="color-bg-primary" value="#0a0a0a" class="w-8 h-8 rounded cursor-pointer bg-transparent"></div>
+                <div class="flex justify-between items-center"><span>Latar Sekunder</span><input type="color" id="color-bg-secondary" value="#141414" class="w-8 h-8 rounded cursor-pointer bg-transparent"></div>
+                <div class="flex justify-between items-center"><span>Warna Teks</span><input type="color" id="color-text-primary" value="#ffffff" class="w-8 h-8 rounded cursor-pointer bg-transparent"></div>
+                <div class="flex justify-between items-center"><span>Warna Tombol</span><input type="color" id="color-accent" value="#ffffff" class="w-8 h-8 rounded cursor-pointer bg-transparent"></div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="resetDefaultTheme()" class="flex-1 py-2.5 rounded-xl border border-white/20 uppercase">Reset</button>
+                <button onclick="saveThemeToFirestore()" class="flex-1 py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit Product -->
+    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-md rounded-2xl p-6 space-y-3 text-xs my-8">
+            <div class="flex justify-between items-center">
+                <h3 id="product-modal-title" class="font-serif text-2xl">Produk KVOIS</h3>
+                <button onclick="closeModal('product-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="hidden" id="edit-product-id">
+            <input type="text" id="edit-product-name" placeholder="Nama Aroma (contoh: KVOIS Noir)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="text" id="edit-product-notes" placeholder="Notes (contoh: Bergamot • Oud)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="edit-product-price" placeholder="Harga (Rp 249.000)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+                <input type="number" id="edit-product-stock" placeholder="Jumlah Stok" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer py-1">
+                <input type="checkbox" id="edit-product-ready" checked class="w-4 h-4">
+                <span>Status Produk Ready</span>
+            </label>
+            <input type="url" id="edit-product-image" placeholder="URL Foto Produk https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <textarea id="edit-product-desc" rows="2" placeholder="Deskripsi singkat aroma..." class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20"></textarea>
+            <div class="flex gap-2 pt-2">
+                <button id="btn-delete-product" onclick="deleteProductFromFirestore()" class="hidden px-4 py-2.5 rounded-xl bg-red-600 text-white font-semibold uppercase">Hapus</button>
+                <button onclick="saveProductToFirestore()" class="flex-1 py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Event Manager -->
+    <div id="event-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-md rounded-2xl p-6 space-y-3 text-xs my-8">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Kelola Slide Event</h3>
+                <button onclick="closeModal('event-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="hidden" id="edit-event-id">
+            <input type="text" id="edit-event-badge" placeholder="Label (EVENT / PROMO)" class="w-full px-3.5 py-2 rounded-xl bg-black border border-white/20">
+            <input type="text" id="edit-event-title" placeholder="Judul Event" class="w-full px-3.5 py-2 rounded-xl bg-black border border-white/20">
+            <input type="text" id="edit-event-subtitle" placeholder="Keterangan singkat" class="w-full px-3.5 py-2 rounded-xl bg-black border border-white/20">
+            <input type="url" id="edit-event-image" placeholder="URL Gambar Banner https://..." class="w-full px-3.5 py-2 rounded-xl bg-black border border-white/20">
+            <button onclick="saveEventToFirestore()" class="w-full py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Simpan Event</button>
+            <div id="admin-event-list" class="space-y-2 pt-2 max-h-40 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Social & WA Settings -->
+    <div id="social-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-sm rounded-2xl p-6 space-y-3 text-xs">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Sosial Media &amp; WA</h3>
+                <button onclick="closeModal('social-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="text" id="social-wa" placeholder="Nomor WhatsApp (62812...)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="url" id="social-ig" placeholder="Link Instagram" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="url" id="social-tiktok" placeholder="Link TikTok" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="url" id="social-shopee" placeholder="Link Shopee (kosongkan jika belum ada)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="url" id="social-tokopedia" placeholder="Link Tokopedia (kosongkan jika belum ada)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <button onclick="saveSocialsToFirestore()" class="w-full py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Simpan Tautan</button>
+        </div>
+    </div>
+
+    <!-- Modal: Change PIN -->
+    <div id="change-pin-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-sm rounded-2xl p-6 space-y-3 text-xs">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Ubah PIN Admin</h3>
+                <button onclick="closeModal('change-pin-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="password" id="old-pin-input" placeholder="PIN Lama" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="password" id="new-pin-input" placeholder="PIN Baru (min. 4 karakter)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <button onclick="saveNewPinToFirestore()" class="w-full py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Simpan PIN Baru</button>
+        </div>
+    </div>
+
+    <!-- Modal: Add Testimonial -->
+    <div id="testimonial-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-neutral-950 border border-white/20 text-white w-full max-w-sm rounded-2xl p-6 space-y-3 text-xs">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-2xl">Tulis Testimoni</h3>
+                <button onclick="closeModal('testimonial-modal')" class="text-neutral-400 hover:text-white">&times;</button>
+            </div>
+            <input type="text" id="testi-name" placeholder="Nama Anda" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <input type="text" id="testi-variant" placeholder="Varian Parfum (contoh: KVOIS Noir)" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20">
+            <textarea id="testi-message" rows="3" placeholder="Bagikan pengalaman Anda..." class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/20"></textarea>
+            <button onclick="submitTestimonial()" class="w-full py-2.5 rounded-xl bg-white text-black font-semibold uppercase">Kirim Testimoni</button>
+        </div>
+    </div>
+
+</body></html>
